@@ -8,7 +8,8 @@ name: Release
 # A release also gets: build provenance attestations for every binary and
 # archive (`gh attestation verify FILE --repo OWNER/REPO`), SHA256SUMS.txt,
 # and, if the repository has a VT_API_KEY secret (a free VirusTotal API
-# key), a VirusTotal scan of each download, linked from the notes.
+# key), a VirusTotal scan of each download, linked from the notes
+# (virustotal.yml adds them to a release published without them).
 on:
   push:
     tags: ['v*']
