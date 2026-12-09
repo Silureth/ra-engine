@@ -389,8 +389,8 @@ impl Decoder {
 
     fn read_bundle(&mut self, b: &mut Bits, n: usize) {
         if n == COLORS {
-            for i in 0..16 {
-                self.col_high[i] = read_tree(b);
+            for tree in self.col_high.iter_mut() {
+                *tree = read_tree(b);
             }
             self.col_last = 0;
         }
