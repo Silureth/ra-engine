@@ -1,0 +1,30 @@
+[package]
+name = "ra-engine"
+description = "Plays the game from its own executable and data, on an emulated Windows"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[[bin]]
+name = "ra-engine"
+path = "src/main.rs"
+
+[dependencies]
+ra-x86.workspace = true
+ra-win.workspace = true
+anyhow = "1"
+clap = { version = "4", features = ["derive"] }
+winit = "0.30.13"
+softbuffer = { version = "0.4.8", default-features = false, features = ["x11", "x11-dlopen", "wayland", "wayland-dlopen"] }
+
+# Audio output, as in orcbook: PulseAudio (pure Rust) on Linux/BSD, cpal
+# elsewhere.
+[target.'cfg(all(unix, not(any(target_os = "macos", target_os = "ios", target_os = "android"))))'.dependencies]
+pulseaudio = "0.3.2"
+
+[target.'cfg(not(all(unix, not(any(target_os = "macos", target_os = "ios", target_os = "android")))))'.dependencies]
+cpal = "0.18.2"
+
+[build-dependencies]
+winresource = "0.1"

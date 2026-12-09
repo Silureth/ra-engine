@@ -1,0 +1,133 @@
+name: Release
+
+# Push a tag such as v1.0.0 (matching Cargo.toml's version) to build the
+# downloads and publish a GitHub release with the CHANGELOG.md section as
+# its notes. Run by hand (workflow_dispatch) to build the downloads
+# without publishing; they appear as the run's artifacts.
+#
+# A release also gets: build provenance attestations for every binary and
+# archive (`gh attestation verify FILE --repo OWNER/REPO`), SHA256SUMS.txt,
+# and, if the repository has a VT_API_KEY secret (a free VirusTotal API
+# key), a VirusTotal scan of each download, linked from the notes.
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    strategy:
+      matrix:
+        include:
+          - name: linux-x64
+            target: x86_64-unknown-linux-gnu
+            exe: ''
+          - name: windows-x64
+            target: x86_64-pc-windows-gnu
+            exe: '.exe'
+    # 22.04: an older glibc, so the Linux build runs on more systems.
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - name: Windows toolchain
+        if: matrix.target == 'x86_64-pc-windows-gnu'
+        run: sudo apt-get update && sudo apt-get install -y mingw-w64 zip
+      - name: Version
+        id: version
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n1)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if [[ "$GITHUB_REF" == refs/tags/* && "$GITHUB_REF_NAME" != "v$version" ]]; then
+            echo "::error::tag $GITHUB_REF_NAME does not match Cargo.toml version $version"
+            exit 1
+          fi
+      - name: Build
+        run: cargo build --profile dist --target ${{ matrix.target }} -p ra-engine -p ra-tool
+      - name: Package
+        run: |
+          name=ra-engine-${{ steps.version.outputs.version }}-${{ matrix.name }}
+          mkdir -p "$name" dist
+          cp target/${{ matrix.target }}/dist/ra-engine${{ matrix.exe }} target/${{ matrix.target }}/dist/ra-tool${{ matrix.exe }} "$name/"
+          cp README.md CHANGELOG.md LICENSE-MIT LICENSE-APACHE "$name/"
+          if [[ "${{ matrix.exe }}" == ".exe" ]]; then
+            zip -r "dist/$name.zip" "$name"
+          else
+            tar czf "dist/$name.tar.gz" "$name"
+          fi
+          ls -l dist
+      - name: Attest build provenance
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: actions/attest-build-provenance@v4
+        with:
+          subject-path: |
+            target/${{ matrix.target }}/dist/ra-engine${{ matrix.exe }}
+            target/${{ matrix.target }}/dist/ra-tool${{ matrix.exe }}
+            dist/*
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.name }}
+          path: dist/*
+
+  release:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Checksums
+        run: |
+          cd dist
+          sha256sum * > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+      - name: Release notes
+        env:
+          VT_API_KEY: ${{ secrets.VT_API_KEY }}
+        run: |
+          version=${GITHUB_REF_NAME#v}
+          # This version's section of the changelog.
+          awk -v v="## $version" '$0 == v {on = 1; next} /^## / {on = 0} on' CHANGELOG.md > notes.md
+          test -s notes.md || { echo "::error::no '## $version' section in CHANGELOG.md"; exit 1; }
+          {
+            echo
+            echo "### Verifying the downloads"
+            echo
+            echo "- \`SHA256SUMS.txt\` lists each file's SHA-256 checksum."
+            echo "- Each binary and archive has a build provenance attestation, showing it was built by this repository's release workflow from tag \`$GITHUB_REF_NAME\`:"
+            echo "  \`gh attestation verify FILE --repo $GITHUB_REPOSITORY\`"
+          } >> notes.md
+          if [ -n "$VT_API_KEY" ]; then
+            # Scan the downloads and the Windows programs inside the zip.
+            # A report's address is the file's SHA-256, known at once.
+            mkdir -p scan
+            unzip -q -j -o dist/*windows-x64.zip '*.exe' -d scan
+            echo "- VirusTotal scans:" >> notes.md
+            first=1
+            for f in dist/*.zip dist/*.tar.gz scan/*.exe; do
+              [ "$first" = 1 ] || sleep 16   # the free API allows 4 requests a minute
+              first=0
+              curl -sSf --request POST --url https://www.virustotal.com/api/v3/files \
+                --header "x-apikey: $VT_API_KEY" --form "file=@$f" > /dev/null
+              echo "  - [$(basename "$f")](https://www.virustotal.com/gui/file/$(sha256sum "$f" | cut -d' ' -f1))" >> notes.md
+            done
+          fi
+          cat notes.md
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=${GITHUB_REF_NAME#v}
+          gh release create "$GITHUB_REF_NAME" dist/* --title "ra-engine $version" --notes-file notes.md

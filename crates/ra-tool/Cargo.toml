@@ -1,0 +1,15 @@
+[package]
+name = "ra-tool"
+description = "Command-line tool for exploring the game's data and executable"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+ra-x86.workspace = true
+ra-win.workspace = true
+ra-bink.workspace = true
+
+[build-dependencies]
+winresource = "0.1"

@@ -1,0 +1,11 @@
+[package]
+name = "ra-win"
+description = "The Windows platform (Win32, DirectX, Bink, threads, files) the game's executable runs on"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+ra-x86.workspace = true
+ra-bink.workspace = true

@@ -1,0 +1,26 @@
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+
+[workspace.package]
+edition = "2024"
+version = "1.0.0"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/Silureth/ra-engine"
+
+[workspace.dependencies]
+ra-x86 = { path = "crates/ra-x86" }
+ra-win = { path = "crates/ra-win" }
+ra-bink = { path = "crates/ra-bink" }
+
+# The interpreter is slow unoptimised; keep debug builds usable.
+[profile.dev]
+opt-level = 1
+
+# Release downloads: smaller and a little faster (whole-program
+# optimisation, no debug symbols), at the cost of a slower build.
+# `cargo build --profile dist`.
+[profile.dist]
+inherits = "release"
+lto = true
+codegen-units = 1

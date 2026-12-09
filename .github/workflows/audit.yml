@@ -1,0 +1,25 @@
+name: Audit
+
+# Checks the dependencies against the RustSec advisory database: when
+# they change, and weekly, so new advisories against released code show
+# up too. Warnings (unmaintained, yanked) are listed but don't fail it.
+on:
+  push:
+    branches: [main]
+    paths: ['Cargo.lock', '**/Cargo.toml']
+  schedule:
+    - cron: '17 5 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-audit
+      - run: cargo audit

@@ -1,0 +1,32 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+          targets: x86_64-pc-windows-gnu
+      - uses: Swatinem/rust-cache@v2
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets -- -D warnings
+      # The game data isn't in the repository; tests that need it skip
+      # themselves.
+      - name: Tests
+        run: cargo test --workspace
+      # The Windows build scripts embed the icon with mingw's windres.
+      - name: Windows toolchain
+        run: sudo apt-get update && sudo apt-get install -y mingw-w64
+      - name: The Windows build compiles
+        run: cargo check -p ra-engine -p ra-tool --target x86_64-pc-windows-gnu

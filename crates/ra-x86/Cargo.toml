@@ -1,0 +1,13 @@
+[package]
+name = "ra-x86"
+description = "Loads the game's 32-bit PE executable and interprets its logic code"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+iced-x86 = { version = "1", default-features = false, features = ["std", "decoder", "intel", "instr_info"] }
+
+[dev-dependencies]
+iced-x86 = { version = "1", default-features = false, features = ["std", "decoder"] }

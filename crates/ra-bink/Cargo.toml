@@ -1,0 +1,9 @@
+[package]
+name = "ra-bink"
+description = "Bink 1 video decoder; its constant tables come from the game's own binkw32.dll"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]

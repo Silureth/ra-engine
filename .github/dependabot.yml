@@ -1,0 +1,19 @@
+# Weekly pull requests for updates of the Rust dependencies and the
+# GitHub actions the workflows use. (Security fixes come sooner, through
+# Dependabot security updates, when they are enabled in the settings.)
+version: 2
+updates:
+  - package-ecosystem: cargo
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      rust-dependencies:
+        patterns: ['*']
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      github-actions:
+        patterns: ['*']
